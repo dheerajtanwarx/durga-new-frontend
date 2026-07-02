@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node -e \"const p=require\\('./node_modules/zod/package.json'\\);console.log\\('zod',p.version\\);const m=require\\('./node_modules/mongodb/package.json'\\);console.log\\('mongodb',m.version\\)\")",
+      "Bash(npx tsc *)",
+      "Bash(cp .env.local .env.production.local)",
+      "Bash(npm run *)",
+      "Bash(node --env-file=.env.local -e ' *)",
+      "Bash(npm install *)",
+      "Bash(echo \"=== exit: $? ===\")",
+      "Bash(rm -rf src/app/api src/lib/server src/middleware.ts scripts/seed.mts)",
+      "Bash(rmdir scripts *)",
+      "Bash(printf '\\\\n# ─── Backend API ───\\\\nNEXT_PUBLIC_API_URL=http://localhost:4000\\\\n')",
+      "Bash(grep -rn \"fetch\\(\\\\\"/api\\\\|fetch\\(\\\\`/api\" src)",
+      "Bash(echo \"=== tsc exit: $? ===\")",
+      "Bash(rm -rf .next)",
+      "Bash(curl -s -o /dev/null -w \"api health: %{http_code}\\\\n\" localhost:4000/health)",
+      "Bash(curl -s -D - -o /dev/null -X POST localhost:4000/api/admin/login -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' -d '{\"email\":\"admin@durgajewellery.com\",\"password\":\"DurgaAdmin@2026\"}')",
+      "Bash(pkill -f \"next start\")",
+      "Bash(pkill -f \"next-server\")",
+      "Bash(pkill -f \"tsx watch\")",
+      "Bash(pkill -f \"durga-jewellery-api\")"
+    ]
+  }
+}

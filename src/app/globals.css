@@ -1,0 +1,166 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+}
+
+/* ── Admin panel theme tokens (light + dark) ─────────────────────
+ * Scoped to .admin-root so the storefront is unaffected. Dark mode is
+ * toggled by adding `.dark` to the same element (`.admin-root.dark`).
+ * Values are "R G B" triplets for Tailwind's rgb(var(--x) / <alpha>).
+ */
+.admin-root {
+  --app: 245 241 234;
+  --surface: 255 255 255;
+  --elevated: 249 246 240;
+  --line: 228 220 208;
+  --ink: 44 44 44;
+  --ink-soft: 74 71 68;
+  --ink-muted: 123 117 108;
+  color-scheme: light;
+}
+.admin-root.dark {
+  --app: 18 16 18;
+  --surface: 30 27 30;
+  --elevated: 40 36 40;
+  --line: 58 53 58;
+  --ink: 240 236 230;
+  --ink-soft: 201 195 187;
+  --ink-muted: 150 143 135;
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    @apply border-charcoal/10;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-ivory text-charcoal font-sans antialiased;
+    font-feature-settings: "ss01", "cv01";
+  }
+
+  ::selection {
+    background: rgba(109, 31, 50, 0.18);
+    color: #2c2c2c;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgba(109, 31, 50, 0.8);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-display;
+    font-optical-sizing: auto;
+  }
+}
+
+@layer components {
+  .container-lux {
+    @apply mx-auto w-full max-w-[1400px] px-5 sm:px-8 lg:px-12;
+  }
+
+  /* Gold-thread eyebrow label with flanking rule */
+  .eyebrow {
+    @apply inline-flex items-center gap-2.5 font-sans text-[0.7rem] font-semibold uppercase tracking-label text-gold-deep;
+  }
+  .eyebrow::before {
+    content: "";
+    @apply h-px w-8 bg-gradient-to-r from-transparent to-gold;
+  }
+  .eyebrow.eyebrow-center::after {
+    content: "";
+    @apply h-px w-8 bg-gradient-to-l from-transparent to-gold;
+  }
+
+  .display {
+    @apply font-display font-normal leading-[1.02] tracking-[-0.01em];
+  }
+
+  /* Gold hairline divider */
+  .hairline-gold {
+    @apply h-px w-full bg-gradient-to-r from-transparent via-gold/50 to-transparent;
+  }
+
+  /* Metallic gold text */
+  .text-metal {
+    background: linear-gradient(
+      100deg,
+      #a67c3d 0%,
+      #dcc191 25%,
+      #c8a165 45%,
+      #f2e3c2 55%,
+      #c8a165 70%,
+      #a67c3d 100%
+    );
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  /* Small decorative divider with a diamond ornament */
+  .ornament {
+    @apply flex items-center justify-center gap-3 text-gold;
+  }
+  .ornament::before,
+  .ornament::after {
+    content: "";
+    @apply h-px w-14 bg-gradient-to-r from-transparent to-gold/60;
+  }
+  .ornament::after {
+    @apply bg-gradient-to-l;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .text-pretty {
+    text-wrap: pretty;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  /* Grain overlay for tactile depth */
+  .noise-overlay {
+    position: relative;
+  }
+  .noise-overlay::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.04;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
