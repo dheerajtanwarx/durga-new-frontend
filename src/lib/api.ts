@@ -32,8 +32,14 @@ async function getJSON<T>(path: string, revalidate = 300): Promise<T> {
 
 export async function fetchProducts(params: Record<string, string> = {}): Promise<Product[]> {
   const qs = Object.keys(params).length ? `?${new URLSearchParams(params)}` : "";
-  const { products } = await getJSON<{ products: Product[] }>(`/api/products${qs}`);
-  return products;
+  try {
+    const { products } = await getJSON<{ products: Product[] }>(`/api/products${qs}`);
+    return products;
+  } catch {
+    // Never let a build-time / transient API failure break prerendering.
+    // Empty degrades gracefully and ISR refills on the next revalidation.
+    return [];
+  }
 }
 
 export async function fetchProduct(slug: string): Promise<Product | null> {
