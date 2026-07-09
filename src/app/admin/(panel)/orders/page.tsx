@@ -86,6 +86,25 @@ export default function AdminOrdersPage() {
                 </li>
               </ul>
               <p className="mt-2 text-xs text-ink-muted">Payment: {active.payment === "cod" ? "Cash on Delivery" : "Online"}</p>
+              {active.items.some((i) => i.rateSnapshot != null) && (
+                <div className="mt-3 rounded-lg border border-line bg-elevated px-3 py-2 text-xs text-ink-soft">
+                  <p className="font-medium text-ink">🔒 Price locked at checkout</p>
+                  <ul className="mt-1 space-y-0.5">
+                    {active.items
+                      .filter((i) => i.rateSnapshot != null)
+                      .map((i) => (
+                        <li key={i.slug} className="tabular-nums">
+                          {i.name}: {i.metal} {i.purity}
+                          {i.metal === "Silver" ? "" : "K"} · {i.weightSnapshot}g @ {formatINR(i.rateSnapshot!)}/g (24K)
+                          {i.makingSnapshot != null ? ` + ${formatINR(i.makingSnapshot)} making` : ""} = {formatINR(i.unitPriceLocked ?? i.price)}
+                        </li>
+                      ))}
+                  </ul>
+                  <p className="mt-1 text-ink-muted">
+                    Based on the metal rate on {fmtDate(active.createdAt)} — unaffected by later rate changes.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div>

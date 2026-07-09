@@ -13,6 +13,7 @@ import {
 import type { Product } from "@/lib/products";
 import { buildWhatsAppUrl, SITE } from "@/lib/site";
 import { formatINR } from "@/lib/utils";
+import { quoteCartClient } from "@/lib/api";
 import { useSession } from "@/components/auth/SessionProvider";
 import {
   mergeGuestCart,
@@ -47,12 +48,18 @@ interface CartContextValue {
   hydrated: boolean;
   /** Notices from the last server merge/sync (price change, removed item, …). */
   notices: CartNotice[];
+  /** Epoch ms when prices were last known fresh (metal rates move over time). */
+  pricedAt: number | null;
+  /** True when prices are older than the freshness window and should be re-quoted. */
+  isStale: boolean;
   addItem: (product: CartProductInput, qty?: number) => void;
   removeItem: (slug: string) => void;
   setQty: (slug: string, qty: number) => void;
   clear: () => void;
   /** Replace the whole cart (used to apply the server's merged truth). */
   replaceAll: (lines: CartLine[]) => void;
+  /** Re-price against the live metal rate; returns whether any price changed. */
+  refreshPrices: () => Promise<{ changed: boolean }>;
   dismissNotices: () => void;
   openCart: () => void;
   closeCart: () => void;
@@ -60,7 +67,10 @@ interface CartContextValue {
 
 const CartContext = createContext<CartContextValue | null>(null);
 const STORAGE_KEY = "durga-cart";
+const PRICED_AT_KEY = "durga-cart-priced-at";
 const MAX_QTY = 9;
+/** Prices older than this must be re-quoted before checkout (30 minutes). */
+export const CART_STALE_MS = 30 * 60 * 1000;
 
 function sanitizeLines(parsed: unknown): CartLine[] {
   if (!Array.isArray(parsed)) return [];
@@ -89,6 +99,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [notices, setNotices] = useState<CartNotice[]>([]);
+  const [pricedAt, setPricedAt] = useState<number | null>(null);
 
   const { user, ready } = useSession();
 
@@ -104,6 +115,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) setLines(sanitizeLines(JSON.parse(raw)));
+      const at = localStorage.getItem(PRICED_AT_KEY);
+      if (at) setPricedAt(Number(at) || null);
     } catch {
       /* ignore malformed storage */
     }
@@ -115,6 +128,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (!hydrated) return;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
   }, [lines, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (pricedAt) localStorage.setItem(PRICED_AT_KEY, String(pricedAt));
+    else localStorage.removeItem(PRICED_AT_KEY);
+  }, [pricedAt, hydrated]);
 
   // Multi-tab sync: adopt another tab's cart when it changes.
   useEffect(() => {
@@ -205,6 +224,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const { slug, name, price, image, category, purity } = product;
       return [...prev, { slug, name, price, image, category, purity, qty: Math.min(MAX_QTY, qty) }];
     });
+    // The price just came from a live product view — mark the cart fresh.
+    setPricedAt(Date.now());
     setIsOpen(true);
   }, []);
 
@@ -220,11 +241,57 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const clear = useCallback(() => setLines([]), []);
+  const clear = useCallback(() => {
+    setLines([]);
+    setPricedAt(null);
+  }, []);
   const replaceAll = useCallback((next: CartLine[]) => setLines(next), []);
+
+  /**
+   * Re-price the cart at the current metal rate. Used before checkout when the
+   * cart is stale so nobody pays from an out-of-date rate. Updates any line
+   * whose price moved and surfaces a `price_changed` notice for it.
+   */
+  const refreshPrices = useCallback(async (): Promise<{ changed: boolean }> => {
+    const current = linesRef.current;
+    if (current.length === 0) {
+      setPricedAt(Date.now());
+      return { changed: false };
+    }
+    const quote = await quoteCartClient(current.map((l) => ({ slug: l.slug, qty: l.qty })));
+    if (!quote) return { changed: false }; // network hiccup — leave the cart as-is
+
+    const priceBySlug = new Map(quote.items.map((i) => [i.slug, i.unitPrice]));
+    const changeNotices: CartNotice[] = [];
+    const next = current.map((l) => {
+      const fresh = priceBySlug.get(l.slug);
+      if (fresh != null && fresh !== l.price) {
+        changeNotices.push({
+          type: "price_changed",
+          slug: l.slug,
+          name: l.name,
+          from: l.price,
+          to: fresh,
+          message: `The price of ${l.name} changed.`,
+        });
+        return { ...l, price: fresh };
+      }
+      return l;
+    });
+
+    if (changeNotices.length > 0) {
+      setLines(next);
+      setNotices((prev) => [...prev, ...changeNotices]);
+    }
+    setPricedAt(Date.now());
+    return { changed: changeNotices.length > 0 };
+  }, []);
+
   const dismissNotices = useCallback(() => setNotices([]), []);
   const openCart = useCallback(() => setIsOpen(true), []);
   const closeCart = useCallback(() => setIsOpen(false), []);
+
+  const isStale = pricedAt == null ? items.length > 0 : Date.now() - pricedAt > CART_STALE_MS;
 
   const value: CartContextValue = {
     items,
@@ -233,11 +300,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     isOpen,
     hydrated,
     notices,
+    pricedAt,
+    isStale,
     addItem,
     removeItem,
     setQty,
     clear,
     replaceAll,
+    refreshPrices,
     dismissNotices,
     openCart,
     closeCart,

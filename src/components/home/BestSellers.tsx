@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { staggerChild } from "@/lib/motion";
 
 export function BestSellers({ products }: { products: Product[] }) {
-  if (products.length === 0) return null;
+  if (!products?.length) return null;
   return (
     <section className="bg-ivory-50 py-16 lg:py-20">
       <div className="container-lux">

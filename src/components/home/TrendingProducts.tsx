@@ -9,7 +9,7 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 export function TrendingProducts({ products }: { products: Product[] }) {
   const railRef = useRef<HTMLDivElement>(null);
 
-  if (products.length === 0) return null;
+  if (!products?.length) return null;
 
   const scrollBy = (dir: 1 | -1) => {
     const rail = railRef.current;

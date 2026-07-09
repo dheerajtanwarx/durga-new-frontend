@@ -2,6 +2,7 @@ import {
   LayoutDashboard,
   Package,
   Boxes,
+  Coins,
   ShoppingBag,
   Users,
   Ticket,
@@ -33,6 +34,7 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/admin/products", label: "Products", icon: Package, matchPrefix: true },
       { href: "/admin/inventory", label: "Inventory", icon: Boxes },
+      { href: "/admin/rates", label: "Metal Rates", icon: Coins },
     ],
   },
   {

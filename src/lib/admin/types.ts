@@ -5,18 +5,42 @@ export interface AdminUser {
   email: string;
 }
 
+export type Purity = 24 | 22 | 18 | 14 | 925;
+export type MakingType = "percent" | "per_gram" | "flat";
+
+export interface PriceBreakdown {
+  rate24k: number;
+  purityFactor: number;
+  /** Effective ₹/gram used for this purity (may be a per-carat override). */
+  ratePerGram: number;
+  metalValue: number;
+  making: number;
+  wastage: number;
+  stoneCost: number;
+  subtotal: number;
+  gst: number;
+  price: number;
+}
+
 export interface AdminProduct {
   slug: string;
   name: string;
+  /** Live computed price at the current metal rate. */
   price: number;
+  priceBreakdown: PriceBreakdown;
   mrp?: number;
   category: string;
   metal: "Gold" | "Silver";
+  /** Pricing components (price is derived, never stored). */
+  purity: Purity;
+  netWeight: number;
+  makingType: MakingType;
+  makingValue: number;
+  wastagePercent: number;
+  stoneCost: number;
   image: string;
   gallery: string[];
   description: string;
-  purity: string;
-  weight: string;
   highlights: string[];
   rating: number;
   reviews: number;
@@ -31,6 +55,23 @@ export interface AdminProduct {
   updatedAt: string;
 }
 
+/** Current 24K rate/gram per metal, as returned by the rates endpoints. */
+export interface RateInfo {
+  rate24k: number;
+  /**
+   * Per-carat rate overrides (₹/gram) keyed by purity. Any purity not present
+   * here is derived from `rate24k` at the conventional purity factor.
+   */
+  karatRates?: Partial<Record<Purity, number>>;
+  updatedAt: string | null;
+  source: "manual" | "api";
+}
+
+export interface MetalRates {
+  gold: RateInfo;
+  silver: RateInfo;
+}
+
 export interface InventoryItem {
   slug: string;
   name: string;
@@ -43,11 +84,28 @@ export interface InventoryItem {
   active: boolean;
 }
 
+export interface AdminOrderItem {
+  slug: string;
+  name: string;
+  image: string;
+  category: string;
+  price: number;
+  qty: number;
+  lineTotal: number;
+  /* Locked price snapshot (present on orders placed under dynamic pricing). */
+  metal?: "Gold" | "Silver";
+  purity?: number;
+  weightSnapshot?: number;
+  rateSnapshot?: number;
+  makingSnapshot?: number;
+  unitPriceLocked?: number;
+}
+
 export interface AdminOrder {
   orderId: string;
   contact: { name: string; phone: string; email?: string };
   address: Address;
-  items: { slug: string; name: string; image: string; category: string; price: number; qty: number; lineTotal: number }[];
+  items: AdminOrderItem[];
   subtotal: number;
   total: number;
   payment: PaymentMethod;

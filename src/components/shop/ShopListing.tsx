@@ -11,7 +11,17 @@ import { staggerChild, easeLux } from "@/lib/motion";
 
 type SortKey = "featured" | "price-asc" | "price-desc" | "rating" | "discount";
 type Metal = "Gold" | "Silver";
+type Purity = 24 | 22 | 18 | 14 | 925;
 type PriceBucket = "all" | "u10" | "10-50" | "50-100" | "o100";
+
+const purityFilters: { value: Purity; label: string }[] = [
+  { value: 24, label: "24K" },
+  { value: 22, label: "22K" },
+  { value: 18, label: "18K" },
+  { value: 14, label: "14K" },
+  { value: 925, label: "925 Silver" },
+];
+const purityLabelOf = (p: Purity) => purityFilters.find((x) => x.value === p)?.label ?? `${p}`;
 
 const sortOptions: { value: SortKey; label: string }[] = [
   { value: "featured", label: "Featured" },
@@ -36,10 +46,13 @@ interface ShopListingProps {
   products: Product[];
   /** Category name to pre-select; "All" shows everything. */
   initialCategory?: string;
+  /** Karat/fineness to pre-select from a deep link (e.g. /shop?purity=18). */
+  initialPurity?: Purity;
 }
 
 interface Filters {
   metals: Metal[];
+  purities: Purity[];
   price: PriceBucket;
   discountOnly: boolean;
   newOnly: boolean;
@@ -49,6 +62,7 @@ interface Filters {
 
 const DEFAULT_FILTERS: Filters = {
   metals: [],
+  purities: [],
   price: "all",
   discountOnly: false,
   newOnly: false,
@@ -56,7 +70,7 @@ const DEFAULT_FILTERS: Filters = {
   sort: "featured",
 };
 
-export function ShopListing({ products, initialCategory = "All" }: ShopListingProps) {
+export function ShopListing({ products, initialCategory = "All", initialPurity }: ShopListingProps) {
   const [category, setCategory] = useState(initialCategory);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -64,15 +78,19 @@ export function ShopListing({ products, initialCategory = "All" }: ShopListingPr
   const chips = ["All", ...categories.map((c) => c.name)];
 
   // Restore + persist saved filter preferences (not the category — that's
-  // route-driven). Loaded after mount to avoid a hydration mismatch.
+  // route-driven). Loaded after mount to avoid a hydration mismatch. A
+  // deep-linked purity (?purity=18) takes precedence over saved prefs.
   useEffect(() => {
+    let restored = DEFAULT_FILTERS;
     try {
       const raw = localStorage.getItem(PREFS_KEY);
-      if (raw) setFilters({ ...DEFAULT_FILTERS, ...JSON.parse(raw) });
+      if (raw) restored = { ...DEFAULT_FILTERS, ...JSON.parse(raw) };
     } catch {
       /* ignore */
     }
-  }, []);
+    if (initialPurity) restored = { ...restored, purities: [initialPurity] };
+    setFilters(restored);
+  }, [initialPurity]);
 
   useEffect(() => {
     localStorage.setItem(PREFS_KEY, JSON.stringify(filters));
@@ -89,6 +107,7 @@ export function ShopListing({ products, initialCategory = "All" }: ShopListingPr
 
   const activeCount =
     filters.metals.length +
+    filters.purities.length +
     (filters.price !== "all" ? 1 : 0) +
     (filters.discountOnly ? 1 : 0) +
     (filters.newOnly ? 1 : 0) +
@@ -98,6 +117,7 @@ export function ShopListing({ products, initialCategory = "All" }: ShopListingPr
     let list = category === "All" ? products : products.filter((p) => p.category === category);
     list = list.filter((p) => {
       if (filters.metals.length && !filters.metals.includes(p.metal)) return false;
+      if (filters.purities.length && !(p.purityKarat && filters.purities.includes(p.purityKarat))) return false;
       if (!bucket.test(p.price)) return false;
       if (filters.discountOnly && discountOf(p) <= 0) return false;
       if (filters.newOnly && p.tag !== "New") return false;
@@ -126,6 +146,12 @@ export function ShopListing({ products, initialCategory = "All" }: ShopListingPr
     setFilters((f) => ({
       ...f,
       metals: f.metals.includes(m) ? f.metals.filter((x) => x !== m) : [...f.metals, m],
+    }));
+
+  const togglePurity = (p: Purity) =>
+    setFilters((f) => ({
+      ...f,
+      purities: f.purities.includes(p) ? f.purities.filter((x) => x !== p) : [...f.purities, p],
     }));
 
   const clearFilters = () =>
@@ -197,6 +223,9 @@ export function ShopListing({ products, initialCategory = "All" }: ShopListingPr
         <div className="mb-6 flex flex-wrap items-center gap-2">
           {filters.metals.map((m) => (
             <FilterPill key={m} label={m} onClear={() => toggleMetal(m)} />
+          ))}
+          {filters.purities.map((p) => (
+            <FilterPill key={p} label={purityLabelOf(p)} onClear={() => togglePurity(p)} />
           ))}
           {filters.price !== "all" && (
             <FilterPill label={bucket.label} onClear={() => setFilters((f) => ({ ...f, price: "all" }))} />
@@ -297,6 +326,16 @@ export function ShopListing({ products, initialCategory = "All" }: ShopListingPr
                     {(["Gold", "Silver"] as Metal[]).map((m) => (
                       <Toggle key={m} active={filters.metals.includes(m)} onClick={() => toggleMetal(m)}>
                         {m}
+                      </Toggle>
+                    ))}
+                  </div>
+                </FilterGroup>
+
+                <FilterGroup label="Purity (Karat)">
+                  <div className="flex flex-wrap gap-2">
+                    {purityFilters.map((p) => (
+                      <Toggle key={p.value} active={filters.purities.includes(p.value)} onClick={() => togglePurity(p.value)}>
+                        {p.label}
                       </Toggle>
                     ))}
                   </div>

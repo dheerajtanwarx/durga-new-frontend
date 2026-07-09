@@ -13,6 +13,7 @@ import type {
   CustomerDetail,
   CustomerRow,
   InventoryItem,
+  MetalRates,
   Notification,
 } from "./types";
 import type { OrderStatus } from "@/lib/types";
@@ -85,6 +86,50 @@ export function useSetStock() {
       qc.invalidateQueries({ queryKey: ["inventory"] });
       qc.invalidateQueries({ queryKey: ["products"] });
       toast.success("Stock updated");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+/* ── Metal rates ──────────────────────────────────────────────── */
+
+export function useRates() {
+  return useQuery({
+    queryKey: ["rates"],
+    queryFn: () => adminGet<{ rates: MetalRates }>("/api/admin/rates").then((r) => r.rates),
+  });
+}
+
+export function useSetRate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { metal: "gold" | "silver"; rate24k: number }) =>
+      adminSend("/api/admin/rates", "PUT", v),
+    onSuccess: (_d, v) => {
+      // Rate changes re-price the whole catalogue — refresh everything priced.
+      qc.invalidateQueries({ queryKey: ["rates"] });
+      qc.invalidateQueries({ queryKey: ["products"] });
+      qc.invalidateQueries({ queryKey: ["inventory"] });
+      toast.success(`${v.metal === "gold" ? "Gold" : "Silver"} rate updated`);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+/** Set (rate > 0) or clear (rate null) a per-carat override for a lower purity. */
+export function useSetKaratRate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { metal: "gold" | "silver"; purity: number; rate: number | null }) =>
+      adminSend("/api/admin/rates/karat", "PUT", v),
+    onSuccess: (_d, v) => {
+      // A per-carat rate re-prices every product of that purity.
+      qc.invalidateQueries({ queryKey: ["rates"] });
+      qc.invalidateQueries({ queryKey: ["products"] });
+      qc.invalidateQueries({ queryKey: ["inventory"] });
+      toast.success(
+        v.rate == null ? `${v.purity}K override cleared` : `${v.purity}K rate updated`,
+      );
     },
     onError: (e: Error) => toast.error(e.message),
   });

@@ -15,12 +15,23 @@ export const metadata: Metadata = {
   alternates: { canonical: "/shop" },
 };
 
-async function ShopProducts() {
+const PURITIES = [24, 22, 18, 14, 925] as const;
+type Purity = (typeof PURITIES)[number];
+const parsePurity = (raw?: string): Purity | undefined =>
+  PURITIES.find((p) => p === Number(raw));
+
+async function ShopProducts({ initialPurity }: { initialPurity?: Purity }) {
   const products = await fetchProducts();
-  return <ShopListing products={products} />;
+  return <ShopListing products={products} initialPurity={initialPurity} />;
 }
 
-export default function ShopPage() {
+export default async function ShopPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ purity?: string }>;
+}) {
+  const { purity } = await searchParams;
+  const initialPurity = parsePurity(purity);
   return (
     <div className="pt-[4.75rem]">
       {/* Header */}
@@ -46,7 +57,7 @@ export default function ShopPage() {
       {/* Listing */}
       <section className="container-lux py-10 lg:py-14">
         <Suspense fallback={<ProductGridSkeleton />}>
-          <ShopProducts />
+          <ShopProducts initialPurity={initialPurity} />
         </Suspense>
       </section>
     </div>

@@ -17,6 +17,23 @@ export interface Product {
   tag?: "Bestseller" | "New" | "Trending";
   trending?: boolean;
   bestseller?: boolean;
+  /* ── Dynamic pricing (present on API responses; absent on static fallbacks) ── */
+  /** Numeric karat/fineness: 24/22/18/14 for gold, 925 for silver. */
+  purityKarat?: 24 | 22 | 18 | 14 | 925;
+  /** Net metal weight in grams. */
+  netWeight?: number;
+  /** Transparent breakdown of how the live price was computed. */
+  priceBreakdown?: {
+    rate24k: number;
+    purityFactor: number;
+    metalValue: number;
+    making: number;
+    wastage: number;
+    stoneCost: number;
+    subtotal: number;
+    gst: number;
+    price: number;
+  };
 }
 
 const COMMON_HIGHLIGHTS = [

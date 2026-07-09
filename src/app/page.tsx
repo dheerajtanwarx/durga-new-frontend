@@ -3,6 +3,7 @@ import { Marquee } from "@/components/home/Marquee";
 import { ShopByCategory } from "@/components/home/ShopByCategory";
 import { FeaturedCollections } from "@/components/home/FeaturedCollections";
 import { TrendingProducts } from "@/components/home/TrendingProducts";
+import { ShopByPurity } from "@/components/home/ShopByPurity";
 import { BestSellers } from "@/components/home/BestSellers";
 import { ShopByOccasion } from "@/components/home/ShopByOccasion";
 import { InstagramReels } from "@/components/home/InstagramReels";
@@ -26,6 +27,7 @@ export default async function HomePage() {
       <ShopByCategory />
       <FeaturedCollections />
       <TrendingProducts products={trending} />
+      <ShopByPurity />
       <BestSellers products={best} />
       <ShopByOccasion />
       <RecentlyViewed min={2} />

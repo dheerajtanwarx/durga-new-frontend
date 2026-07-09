@@ -15,8 +15,9 @@ import { SearchOverlay } from "@/components/search/SearchOverlay";
 const links = [
   { label: "Necklaces", href: "/category/gold-necklaces" },
   { label: "Earrings", href: "/category/earrings" },
-  { label: "Bangles", href: "/category/bangles" },
   { label: "Rings", href: "/category/rings" },
+  { label: "18K", href: "/shop?purity=18" },
+  { label: "14K", href: "/shop?purity=14" },
   { label: "Silver", href: "/category/silver-jewellery" },
   { label: "Shop All", href: "/shop" },
 ];

@@ -81,13 +81,13 @@ function buildOrderMessage(
 }
 
 export default function CheckoutPage() {
-  const { items, count, subtotal, hydrated, clear } = useCart();
+  const { items, count, subtotal, hydrated, clear, isStale, refreshPrices } = useCart();
   const { user, ready } = useSession();
   const [form, setForm] = useState<Form>(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [payment, setPayment] = useState<Payment>("cod");
   const [step, setStep] = useState("shipping");
-  const [placed, setPlaced] = useState<null | { id: string; total: number; waUrl: string }>(null);
+  const [placed, setPlaced] = useState<null | { id: string; total: number; waUrl: string; lockedAt: string; metals: string }>(null);
   const [placing, setPlacing] = useState(false);
   const [placeError, setPlaceError] = useState<string | null>(null);
   const [couponInput, setCouponInput] = useState("");
@@ -194,6 +194,23 @@ export default function CheckoutPage() {
     if (items.length === 0 || placing || !validate()) return;
     setPlacing(true);
     setPlaceError(null);
+
+    // Stale-cart guard: if the shown prices are older than 30 min, re-price at
+    // the live metal rate first. If anything moved, pause and let the shopper
+    // review the new total rather than silently charging a different price.
+    if (isStale) {
+      try {
+        const { changed } = await refreshPrices();
+        if (changed) {
+          setPlaceError("Metal rates have updated since you added these items — your total has been refreshed. Please review and place your order again.");
+          setPlacing(false);
+          return;
+        }
+      } catch {
+        /* if the re-quote fails, fall through — the server still prices fresh */
+      }
+    }
+
     try {
       const res = await apiJSON("/api/orders", "POST", {
         contact: { name: form.fullName, phone: form.phone, email: form.email || undefined },
@@ -221,7 +238,11 @@ export default function CheckoutPage() {
           ? { code: data.couponCode, discount: data.discount }
           : null;
       const waUrl = buildOrderMessage(form, items, data.subtotal ?? subtotal, id, payment, appliedCoupon);
-      setPlaced({ id, total: orderTotal, waUrl });
+      // The order snapshotted its price server-side — surface the lock details.
+      const lockedAt = typeof data.createdAt === "string" ? data.createdAt : new Date().toISOString();
+      const orderItems = (data.items ?? []) as { metal?: string }[];
+      const metals = [...new Set(orderItems.map((i) => i.metal).filter(Boolean))].join(" & ") || "metal";
+      setPlaced({ id, total: orderTotal, waUrl, lockedAt, metals });
       window.open(waUrl, "_blank", "noopener,noreferrer");
       clear();
       clearDraft();
@@ -260,6 +281,15 @@ export default function CheckoutPage() {
               Your order <span className="font-semibold text-charcoal">{placed.id}</span> for{" "}
               <span className="font-semibold text-charcoal">{formatINR(placed.total)}</span> is with our
               team. We&apos;ve opened WhatsApp to confirm availability, making charges & delivery.
+            </p>
+            {/* Price is locked at checkout — it won't change if metal rates move. */}
+            <p className="mx-auto mt-4 max-w-md rounded-xl border border-gold-deep/20 bg-gold-deep/5 px-4 py-3 text-sm text-charcoal-soft">
+              🔒 Price locked at <span className="font-semibold text-charcoal">{formatINR(placed.total)}</span>, based on
+              the {placed.metals} rate on{" "}
+              {new Date(placed.lockedAt).toLocaleString("en-IN", {
+                day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit",
+              })}
+              . This price is fixed for your order.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3">

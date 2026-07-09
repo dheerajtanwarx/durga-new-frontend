@@ -106,6 +106,10 @@ export function AccountView({ data }: { data: AccountData }) {
                 <p className="mt-2 truncate text-sm text-charcoal-soft">
                   {o.items.map((i) => `${i.name} × ${i.qty}`).join(", ")}
                 </p>
+                <p className="mt-1 text-[0.7rem] text-charcoal-muted">
+                  🔒 Price locked at {formatINR(o.total)} on{" "}
+                  {new Date(o.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                </p>
               </div>
             ))}
           </div>

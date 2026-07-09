@@ -11,19 +11,36 @@ import { Button } from "@/components/admin/ui/Button";
 const CATEGORY_NAMES = categories.map((c) => c.name);
 const METALS = ["Gold", "Silver"] as const;
 const TAGS = ["", "Bestseller", "New", "Trending"] as const;
+const MAKING_TYPES = ["percent", "per_gram", "flat"] as const;
+
+// Valid purities per metal — gold uses karat grades, silver is 925.
+const GOLD_PURITIES = ["24", "22", "18", "14"] as const;
+const SILVER_PURITIES = ["925"] as const;
+const purityOptions = (metal: (typeof METALS)[number]): string[] =>
+  metal === "Silver" ? [...SILVER_PURITIES] : [...GOLD_PURITIES];
+
+const MAKING_LABEL: Record<(typeof MAKING_TYPES)[number], string> = {
+  percent: "% of metal value",
+  per_gram: "₹ per gram",
+  flat: "flat ₹",
+};
 
 export interface ProductFormValues {
   slug: string;
   name: string;
-  price: string;
   mrp: string;
   category: string;
   metal: (typeof METALS)[number];
+  // Pricing components — the price is computed live from these + the metal rate.
+  purity: string;
+  netWeight: string;
+  makingType: (typeof MAKING_TYPES)[number];
+  makingValue: string;
+  wastagePercent: string;
+  stoneCost: string;
   image: string;
   gallery: string[];
   description: string;
-  purity: string;
-  weight: string;
   highlights: string;
   rating: string;
   reviews: string;
@@ -37,8 +54,10 @@ export interface ProductFormValues {
 }
 
 const BLANK: ProductFormValues = {
-  slug: "", name: "", price: "", mrp: "", category: CATEGORY_NAMES[0] ?? "",
-  metal: "Gold", image: "", gallery: [], description: "", purity: "", weight: "",
+  slug: "", name: "", mrp: "", category: CATEGORY_NAMES[0] ?? "",
+  metal: "Gold", purity: "22", netWeight: "", makingType: "percent", makingValue: "",
+  wastagePercent: "0", stoneCost: "0",
+  image: "", gallery: [], description: "",
   highlights: "", rating: "5", reviews: "0", tag: "", trending: false, bestseller: false, active: true,
   sku: "", stock: "0", lowStockThreshold: "5",
 };
@@ -55,6 +74,14 @@ export function ProductForm({ mode, initial }: { mode: "create" | "edit"; initia
   const set = <K extends keyof ProductFormValues>(key: K, val: ProductFormValues[K]) =>
     setV((prev) => ({ ...prev, [key]: val }));
 
+  // Switching metal forces a valid purity (silver → 925, gold → 22 default).
+  const setMetal = (metal: ProductFormValues["metal"]) =>
+    setV((prev) => ({
+      ...prev,
+      metal,
+      purity: purityOptions(metal).includes(prev.purity) ? prev.purity : purityOptions(metal)[0],
+    }));
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (saving) return;
@@ -67,15 +94,20 @@ export function ProductForm({ mode, initial }: { mode: "create" | "edit"; initia
     const payload = {
       slug: v.slug || slugify(v.name),
       name: v.name,
-      price: Number(v.price),
-      mrp: v.mrp.trim() ? Number(v.mrp) : undefined,
+      // MRP is no longer stored — it is derived server-side as a fixed markup
+      // over the live price so the compare-at always tracks the metal rate.
       category: v.category,
       metal: v.metal,
+      // Pricing components (price is derived server-side, never sent).
+      purity: Number(v.purity),
+      netWeight: Number(v.netWeight),
+      makingType: v.makingType,
+      makingValue: Number(v.makingValue || 0),
+      wastagePercent: Number(v.wastagePercent || 0),
+      stoneCost: Number(v.stoneCost || 0),
       image: v.image,
       gallery: v.gallery.length ? v.gallery : [v.image],
       description: v.description,
-      purity: v.purity,
-      weight: v.weight,
       highlights: v.highlights.split("\n").map((h) => h.trim()).filter(Boolean),
       rating: Number(v.rating),
       reviews: Number(v.reviews),
@@ -120,11 +152,7 @@ export function ProductForm({ mode, initial }: { mode: "create" | "edit"; initia
           hint={mode === "edit" ? "Slug can't be changed after creation" : "Leave blank to auto-generate"}
         />
         <Select label="Category" value={v.category} onChange={(x) => set("category", x)} options={CATEGORY_NAMES} />
-        <Select label="Metal" value={v.metal} onChange={(x) => set("metal", x as ProductFormValues["metal"])} options={[...METALS]} />
-        <Text label="Price (₹)" value={v.price} onChange={(x) => set("price", x)} type="number" required />
-        <Text label="MRP (₹, optional)" value={v.mrp} onChange={(x) => set("mrp", x)} type="number" />
-        <Text label="Purity" value={v.purity} onChange={(x) => set("purity", x)} placeholder="22K (916) Hallmarked Gold" required />
-        <Text label="Approx. weight" value={v.weight} onChange={(x) => set("weight", x)} placeholder="6.1 g (approx.)" required />
+        <Select label="Metal" value={v.metal} onChange={(x) => setMetal(x as ProductFormValues["metal"])} options={[...METALS]} />
         <Text label="Rating (0–5)" value={v.rating} onChange={(x) => set("rating", x)} type="number" />
         <Text label="Reviews" value={v.reviews} onChange={(x) => set("reviews", x)} type="number" />
         <Select label="Tag" value={v.tag} onChange={(x) => set("tag", x as ProductFormValues["tag"])} options={[...TAGS]} optionLabel={(o) => o || "None"} />
@@ -132,6 +160,36 @@ export function ProductForm({ mode, initial }: { mode: "create" | "edit"; initia
           <Check label="Trending" checked={v.trending} onChange={(x) => set("trending", x)} />
           <Check label="Bestseller" checked={v.bestseller} onChange={(x) => set("bestseller", x)} />
           <Check label="Visible" checked={v.active} onChange={(x) => set("active", x)} />
+        </div>
+      </div>
+
+      {/* Pricing components — the live price is computed from these + the day's
+          metal rate (set under Metal Rates). No fixed price is stored. */}
+      <div className="rounded-2xl border border-line bg-surface p-6">
+        <p className="mb-1 text-sm font-semibold text-ink">Pricing components</p>
+        <p className="mb-4 text-xs text-ink-muted">
+          The final price is calculated live from the current {v.metal.toLowerCase()} rate — it is never
+          entered directly, so the catalogue re-prices whenever rates change.
+        </p>
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <Select
+            label="Purity"
+            value={v.purity}
+            onChange={(x) => set("purity", x)}
+            options={purityOptions(v.metal)}
+            optionLabel={(o) => (o === "925" ? "925 (Sterling)" : `${o}K`)}
+          />
+          <Text label="Net weight (g)" value={v.netWeight} onChange={(x) => set("netWeight", x)} type="number" placeholder="6.1" required />
+          <Select
+            label="Making charge type"
+            value={v.makingType}
+            onChange={(x) => set("makingType", x as ProductFormValues["makingType"])}
+            options={[...MAKING_TYPES]}
+            optionLabel={(o) => MAKING_LABEL[o as (typeof MAKING_TYPES)[number]]}
+          />
+          <Text label={`Making value (${MAKING_LABEL[v.makingType]})`} value={v.makingValue} onChange={(x) => set("makingValue", x)} type="number" required />
+          <Text label="Wastage (%)" value={v.wastagePercent} onChange={(x) => set("wastagePercent", x)} type="number" />
+          <Text label="Stone / pearl cost (₹)" value={v.stoneCost} onChange={(x) => set("stoneCost", x)} type="number" />
         </div>
       </div>
 
